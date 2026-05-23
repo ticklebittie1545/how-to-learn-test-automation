@@ -32,7 +32,10 @@ files under `docs/`.
 │       └── images/       # PNGs referenced by community pages
 ├── mkdocs.yml            # MkDocs site + theme config
 ├── Pipfile               # Python env declaration (Python 3.8); no packages pinned
-├── .github/workflows/ci.yml  # Auto-deploy to GitHub Pages on push to main/master
+├── .github/workflows/
+│   ├── ci.yml            # Auto-deploy to GitHub Pages on push to main/master
+│   └── build.yml         # Validate `mkdocs build --strict` on pull requests
+├── .gitignore            # Ignores build output (site/) and Python caches
 ├── .nojekyll             # Tells GitHub Pages not to run Jekyll
 ├── README.md             # Project intro + local build instructions
 ├── CONTRIBUTING.md       # How to contribute content
@@ -96,20 +99,34 @@ pipenv run mkdocs serve
 pip install mkdocs-material
 mkdocs serve        # live-reload preview at http://127.0.0.1:8000
 mkdocs build        # static build into ./site (gitignored output)
+mkdocs build --strict   # what CI runs on PRs; fails on broken links / bad config
 ```
 
 `mkdocs-material` bundles MkDocs itself, so installing it is sufficient.
 
-## Deployment
+Run `mkdocs build --strict` before pushing content changes — it's the same check
+CI runs on every pull request (see below) and catches broken internal links and
+configuration errors that a plain `build` only warns about.
 
-Deployment is **fully automated** — do not deploy by hand.
+## CI / deployment
 
-`.github/workflows/ci.yml` runs on every push to `main` or `master`:
-it installs `mkdocs-material` and runs `mkdocs gh-deploy --force`, which builds the
-site and pushes it to the `gh-pages` branch that GitHub Pages serves. Merging content
-to `main` is all that's needed to publish.
+Two GitHub Actions workflows govern this repo:
 
-Do **not** manually run `mkdocs gh-deploy` or edit the `gh-pages` branch.
+- **`build.yml`** runs on every **pull request** targeting `main`/`master`. It installs
+  `mkdocs-material` and runs `mkdocs build --strict`, failing the check if the site
+  doesn't build cleanly (e.g. a broken internal link). This is the gate that protects
+  `main` from content that would break the deploy. It does **not** deploy anything.
+- **`ci.yml`** runs on every **push** to `main`/`master`. It installs `mkdocs-material`
+  and runs `mkdocs gh-deploy --force`, which builds the site and pushes it to the
+  `gh-pages` branch that GitHub Pages serves.
+
+Deployment is **fully automated** — merging content to `main` is all that's needed to
+publish. Do **not** manually run `mkdocs gh-deploy` or edit the `gh-pages` branch.
+
+> Note on analytics: `mkdocs.yml` previously carried a deprecated `google_analytics`
+> (Universal Analytics) option that newer MkDocs/Material no longer inject and that
+> Google sunset in 2023. It has been removed. To re-enable analytics, configure a GA4
+> property via Material's `extra.analytics` block — never invent a measurement ID.
 
 ## Git / contribution workflow
 
